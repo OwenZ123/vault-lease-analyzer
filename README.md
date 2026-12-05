@@ -14,6 +14,26 @@ A command-line utility that generates a comprehensive report of active leases in
 - [HashiCorp Vault CLI](https://developer.hashicorp.com/vault/docs/commands) installed and in your `PATH`
 - [jq](https://jqlang.github.io/jq/) installed and in your `PATH`
 - An authenticated Vault session (e.g. `VAULT_ADDR` and `VAULT_TOKEN` set)
+- Bash 3.2+ (stock macOS bash works)
+
+### Required permissions
+
+```hcl
+path "sys/leases/lookup/*" { capabilities = ["list", "sudo"] }
+# Optional: exact per-mount grouping for nested mounts (e.g. team/dev/)
+path "sys/mounts" { capabilities = ["read"] }
+path "sys/auth"   { capabilities = ["read"] }
+```
+
+Without `sys/mounts`/`sys/auth`, leases are grouped by first path segment and a warning is printed.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Report complete |
+| 1 | Setup error (missing tool, cannot list `sys/leases/lookup`) |
+| 3 | Report incomplete: some lease prefixes could not be listed (they're listed at the end of the report) |
 
 ## Usage
 
@@ -53,7 +73,8 @@ Total: 29 leases
 
 1. Recursively walks `sys/leases/lookup` in a single pass (keys ending in `/` are prefixes, everything else is a lease ID)
 2. Records each prefix that directly holds leases, with its count
-3. Groups prefixes by mount (`auth/<method>` for auth mounts) and aggregates per-mount and grand totals
+3. Groups each prefix under the longest matching mount path from `vault secrets list` / `vault auth list`
+4. Distinguishes empty listings from errors (e.g. 403); any prefix that couldn't be listed is reported and the script exits 3
 
 ## License
 
