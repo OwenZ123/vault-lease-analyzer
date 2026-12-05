@@ -5,7 +5,7 @@ A command-line utility that generates a comprehensive report of active leases in
 ## Features
 
 - Reports active lease counts across all secret engine mounts
-- Breaks down leases by role within each mount's `creds/` path
+- Breaks down leases by lease prefix within each mount (`creds/<role>`, `sts/<role>`, `issue/<role>`, auth logins, ...)
 - Displays a hierarchical tree view of lease distribution
 - Calculates per-mount and grand totals
 
@@ -36,25 +36,24 @@ export VAULT_TOKEN="your-token"
 === Vault Lease Report ===
 Time: Mon Feb  2 10:00:00 UTC 2026
 
+Mount: auth/approle
+  ├─ login: 6 leases
+  └─ Total for auth/approle: 6 leases
+
 Mount: database
-  ├─ postgres-role: 15 leases
-  ├─ mysql-role: 8 leases
+  ├─ creds/mysql-role: 8 leases
+  ├─ creds/postgres-role: 15 leases
   └─ Total for database: 23 leases
 
-Mount: aws
-  ├─ dev-role: 5 leases
-  └─ Total for aws: 5 leases
-
 === Grand Total ===
-Total: 28 leases
+Total: 29 leases
 ```
 
 ## How It Works
 
-1. Lists all mounts under `sys/leases/lookup`
-2. For each mount, checks if a `creds/` subdirectory exists
-3. Enumerates roles under `creds/` and counts the active leases for each
-4. Aggregates counts per mount and across the entire Vault instance
+1. Recursively walks `sys/leases/lookup` in a single pass (keys ending in `/` are prefixes, everything else is a lease ID)
+2. Records each prefix that directly holds leases, with its count
+3. Groups prefixes by mount (`auth/<method>` for auth mounts) and aggregates per-mount and grand totals
 
 ## License
 
